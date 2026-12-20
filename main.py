@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Caught Red-Handed: The Guilty Cat -- v2, the evidence trail.
+"""Caught Red-Handed: The Guilty Cat -- v3, blame the dog.
 
-Coffee paw-prints lead from the spill straight to a cat hiding in a
-houseplant. Pure standard library: scanline rasterizer at 2x, box
-downsample, hand-rolled PNG encoder. Deterministic; writes
+Halo on, paw pointing, coffee still wet on the pointing paw; the dog
+has no idea what happened. Pure standard library: scanline rasterizer
+at 2x, box downsample, hand-rolled PNG encoder. Deterministic; writes
 $MAKEFUN_OUTPUT_DIR/entry.png (default /output).
 """
 
@@ -16,19 +16,19 @@ W = 1024
 SS = 2
 S = W * SS
 
-OUT = (62, 40, 32)
+OUT = (58, 40, 36)
 FUR = (242, 152, 72)
 FUR_D = (214, 112, 46)
 CREAM = (255, 243, 222)
 PINK = (244, 141, 151)
 COFFEE = (74, 42, 24)
 COFFEE_L = (122, 76, 42)
-MUG = (196, 62, 58)         # red mug this time
-MUG_D = (158, 44, 42)
+MUG = (64, 96, 196)         # blue mug
+MUG_D = (46, 72, 156)
 SWEAT = (110, 190, 235)
-LEAF = (66, 148, 82)
-LEAF_D = (44, 112, 60)
-LEAF_L = (104, 184, 106)
+DOG = (196, 150, 104)
+DOG_D = (122, 82, 54)
+GOLD = (250, 196, 64)
 
 
 def lerp(c0, c1, t):
@@ -173,6 +173,13 @@ def outlined_ellipse(cv, cx, cy, rx, ry, col, rot=0.0, w=6):
     cv.ellipse(cx, cy, rx, ry, col, rot)
 
 
+def paw_floor(cv, cx, cy, rx, ry):
+    outlined_ellipse(cv, cx, cy, rx, ry, CREAM)
+    for dx in (-0.34, 0.0, 0.34):
+        cv.line(cx + dx * rx, cy - ry * 0.55, cx + dx * rx, cy + ry * 0.1,
+                3.5, OUT)
+
+
 def spill(cv, cx, cy, rx, ry, phase=0.7):
     cv.blob(cx, cy, rx, ry, COFFEE, 0.18, phase)
     cv.blob(cx - rx * 0.12, cy - ry * 0.14, rx * 0.72, ry * 0.66,
@@ -184,31 +191,13 @@ def spill(cv, cx, cy, rx, ry, phase=0.7):
         cv.ellipse(cx + dx * rx, cy + dy * ry, r, r * 0.62, COFFEE)
 
 
-def paw_print(cv, cx, cy, r, ang, col):
-    """Coffee paw-print: main pad + three toes, rotated to travel dir."""
-    def T(x, y):
-        return rot_pt(cx + x, cy + y, cx, cy, ang)
-    px, py = T(0, r * 0.22)
-    cv.ellipse(px, py, r * 0.7, r * 0.58, col, rot=ang)
-    for dx, dy in ((-0.52, -0.4), (0.0, -0.58), (0.52, -0.4)):
-        tx, ty = T(dx * r, dy * r)
-        cv.ellipse(tx, ty, r * 0.3, r * 0.38, col, rot=ang)
-
-
-def leaf(cv, cx, cy, length, width, ang, col):
-    """Pointed leaf along direction ang, with a centre vein."""
+def sparkle(cv, cx, cy, r, col=GOLD):
     pts = []
-    for i in range(25):
-        t = i / 24
-        wdt = width * math.sin(math.pi * t) ** 0.8
-        pts.append(rot_pt(cx + length * t, cy - wdt, cx, cy, ang))
-    for i in range(24, -1, -1):
-        t = i / 24
-        wdt = width * math.sin(math.pi * t) ** 0.8
-        pts.append(rot_pt(cx + length * t, cy + wdt, cx, cy, ang))
+    for i in range(8):
+        a = i / 8 * 2 * math.pi - math.pi / 2
+        rad = r if i % 2 == 0 else r * 0.32
+        pts.append((cx + rad * math.cos(a), cy + rad * math.sin(a)))
     cv.poly(pts, col)
-    tx, ty = rot_pt(cx + length * 0.94, cy, cx, cy, ang)
-    cv.line(cx, cy, tx, ty, 3.5, LEAF_D)
 
 
 def mug_toppled(cv, cx, cy, k=1.0, ang=-0.3):
@@ -233,7 +222,7 @@ def mug_toppled(cv, cx, cy, k=1.0, ang=-0.3):
     cv.poly([T(-58, -74), T(-30, -74), T(-30, 74), T(-58, 74)], MUG_D)
     hx1, hy1 = T(-16, -46)
     hx2, hy2 = T(44, -46)
-    cv.line(hx1, hy1, hx2, hy2, 9 * k, (248, 170, 160))
+    cv.line(hx1, hy1, hx2, hy2, 9 * k, (168, 196, 248))
     ox, oy = T(70, 0)
     cv.ellipse(ox, oy, 30 * k, 76 * k, OUT, rot=ang)
     cv.ellipse(ox, oy, 25 * k, 70 * k, CREAM, rot=ang)
@@ -244,7 +233,7 @@ def mug_toppled(cv, cx, cy, k=1.0, ang=-0.3):
 
 
 def cat_face(cv, cx, cy, r, look=(-1.0, -0.3), ear_flat=0.85,
-             mouth="o", fur=FUR, fur_d=FUR_D):
+             mouth="o", fur=FUR, fur_d=FUR_D, brow="worried"):
     for s in (-1, 1):
         base_out = (cx + s * r * (0.66 + 0.3 * ear_flat),
                     cy - r * (0.66 - 0.42 * ear_flat))
@@ -282,8 +271,12 @@ def cat_face(cv, cx, cy, r, look=(-1.0, -0.3), ear_flat=0.85,
         cv.ellipse(ix, iy, r * 0.055, r * 0.1, (24, 18, 16))
         cv.ellipse(ix - r * 0.04, iy - r * 0.06, r * 0.035, r * 0.045,
                    (255, 255, 255))
-        cv.line(ex - s * r * 0.2, ey - r * 0.46,
-                ex + s * r * 0.2, ey - r * 0.34, r * 0.035, OUT)
+        if brow == "worried":
+            cv.line(ex - s * r * 0.2, ey - r * 0.46,
+                    ex + s * r * 0.2, ey - r * 0.34, r * 0.035, OUT)
+        elif brow == "angel":
+            cv.arc(ex, ey - r * 0.3, r * 0.2, r * 0.12,
+                   math.pi * 1.15, math.pi * 1.85, r * 0.03, OUT)
     cv.poly([(cx - r * 0.11, cy + r * 0.3), (cx + r * 0.11, cy + r * 0.3),
              (cx, cy + r * 0.44)], PINK)
     if mouth == "o":
@@ -305,101 +298,138 @@ def cat_face(cv, cx, cy, r, look=(-1.0, -0.3), ear_flat=0.85,
                     3.2, (120, 92, 74))
 
 
-# ---------------------------------------------------------------- scene v2
+def dog(cv, cx, cy):
+    """Small bewildered dog, sitting, head tilted, paws half-raised."""
+    # wagging tail + motion arcs
+    cv.path([(cx + 118, cy + 210), (cx + 196, cy + 170), (cx + 224, cy + 96)],
+            26, OUT)
+    cv.path([(cx + 118, cy + 210), (cx + 196, cy + 170), (cx + 224, cy + 96)],
+            19, DOG)
+    cv.arc(cx + 196, cy + 130, 66, 66, -0.6, 0.7, 6, (170, 140, 110))
+    # body + belly + haunches
+    outlined_ellipse(cv, cx, cy + 150, 138, 168, DOG, w=7)
+    cv.ellipse(cx - 6, cy + 196, 82, 112, CREAM)
+    for s in (-1, 1):
+        outlined_ellipse(cv, cx + s * 104, cy + 268, 62, 70, DOG, w=6)
+    # front legs half-raised in a shrug
+    for s in (-1, 1):
+        cv.line(cx + s * 74, cy + 150, cx + s * 138, cy + 66, 38, OUT)
+        cv.line(cx + s * 74, cy + 150, cx + s * 138, cy + 66, 31, DOG)
+        outlined_ellipse(cv, cx + s * 146, cy + 52, 40, 46, CREAM, w=5)
+        cv.ellipse(cx + s * 146, cy + 66, 17, 13, PINK)
+        for dx in (-0.5, 0.0, 0.5):
+            cv.ellipse(cx + s * 146 + dx * 40, cy + 30, 8, 10, PINK)
+    # floppy ears behind head
+    outlined_ellipse(cv, cx - 118, cy - 66, 52, 118, DOG_D, rot=0.35, w=6)
+    outlined_ellipse(cv, cx + 122, cy - 84, 52, 118, DOG_D, rot=-0.3, w=6)
+    # head, tilted: draw features offset up-left
+    outlined_ellipse(cv, cx, cy - 70, 132, 120, DOG, w=7)
+    cv.ellipse(cx + 62, cy - 118, 52, 44, DOG_D)      # eye patch spot
+    # snout
+    outlined_ellipse(cv, cx - 14, cy - 6, 76, 56, CREAM, w=5)
+    outlined_ellipse(cv, cx - 16, cy - 34, 30, 22, (40, 30, 28), w=3)
+    cv.ellipse(cx - 26, cy - 42, 10, 7, (255, 255, 255))
+    # wavy confused mouth + tongue lolling
+    pts = [(cx - 52 + i * 13, cy + 22 + (9 if i % 2 else -4))
+           for i in range(7)]
+    cv.path(pts, 5, OUT)
+    cv.poly([(cx + 6, cy + 26), (cx + 44, cy + 26), (cx + 40, cy + 84),
+             (cx + 12, cy + 88)], OUT)
+    cv.poly([(cx + 11, cy + 29), (cx + 39, cy + 29), (cx + 36, cy + 78),
+             (cx + 16, cy + 81)], PINK)
+    cv.line(cx + 25, cy + 36, cx + 25, cy + 72, 4, (214, 104, 118))
+    # eyes: one squinting at the cat, one wide
+    outlined_ellipse(cv, cx - 56, cy - 104, 27, 32, (255, 255, 255), w=5)
+    cv.ellipse(cx - 66, cy - 100, 12, 16, (30, 22, 20))
+    cv.ellipse(cx - 70, cy - 108, 4, 5, (255, 255, 255))
+    cv.line(cx - 84, cy - 146, cx - 30, cy - 156, 7, OUT)   # raised brow
+    outlined_ellipse(cv, cx + 58, cy - 112, 29, 35, (255, 255, 255), w=5)
+    cv.ellipse(cx + 48, cy - 108, 13, 17, (30, 22, 20))
+    cv.ellipse(cx + 44, cy - 116, 4, 5, (255, 255, 255))
+    cv.line(cx + 30, cy - 162, cx + 86, cy - 150, 7, OUT)
+
+
+# ---------------------------------------------------------------- scene v3
 
 def scene(cv):
-    # sage wall, wooden floor
-    cv.vgrad(0, 690, (226, 238, 220), (204, 224, 198))
-    cv.rect(0, 690, W, W, (186, 138, 92))
-    for y in (758, 838, 922):
-        cv.line(0, y, W, y, 4, (158, 110, 68))
-    for x, y0, y1 in ((260, 690, 758), (700, 758, 838), (420, 838, 922),
-                      (880, 922, 1024)):
-        cv.line(x, y0, x, y1, 4, (158, 110, 68))
-    cv.rect(0, 674, W, 694, (248, 250, 240))
-    # wall clock, stopped at the moment of the crime
-    outlined_ellipse(cv, 238, 236, 104, 104, (252, 250, 244), w=10)
-    for i in range(12):
-        a = i / 12 * 2 * math.pi
-        cv.line(238 + 82 * math.cos(a), 236 + 82 * math.sin(a),
-                238 + 92 * math.cos(a), 236 + 92 * math.sin(a), 4, OUT)
-    cv.line(238, 236, 238, 172, 8, OUT)
-    cv.line(238, 236, 292, 262, 8, OUT)
-    cv.ellipse(238, 236, 11, 11, MUG)
-    # long rug under the whole crime scene
-    cv.ellipse(500, 916, 492, 96, (150, 74, 66))
-    cv.ellipse(500, 916, 452, 80, (196, 112, 92))
-    cv.ellipse(500, 916, 386, 62, (222, 150, 120))
+    cv.vgrad(0, 692, (222, 232, 244), (198, 214, 234))
+    cv.rect(0, 692, W, W, (172, 124, 86))
+    for y in (762, 840, 924):
+        cv.line(0, y, W, y, 4, (146, 100, 64))
+    for x, y0, y1 in ((300, 692, 762), (720, 762, 840), (480, 840, 924)):
+        cv.line(x, y0, x, y1, 4, (146, 100, 64))
+    cv.rect(0, 676, W, 696, (250, 250, 246))
+    # rug
+    cv.ellipse(512, 908, 488, 104, (88, 110, 168))
+    cv.ellipse(512, 908, 448, 88, (116, 140, 196))
+    cv.ellipse(512, 908, 380, 68, (142, 166, 214))
 
-    # the crime: toppled mug + spill, lower left
-    spill(cv, 268, 896, 204, 56, phase=1.3)
-    mug_toppled(cv, 238, 796, k=1.14, ang=0.24)
-    cv.line(330, 842, 356, 886, 13, COFFEE)
-    for x, y, r in ((392, 820, 10), (120, 742, 8), (428, 872, 7)):
+    # (mug + spill drawn last, in the foreground between the suspects)
+
+    # ---- cat, left, performing innocence
+    cv.ellipse(268, 946, 224, 36, (140, 96, 62))
+    tail = [(128, 900), (66, 820), (64, 680), (104, 576)]
+    cv.path(tail, 44, OUT)
+    cv.path(tail, 36, FUR)
+    for x, y in ((70, 750), (78, 640)):
+        cv.line(x - 28, y + 8, x + 28, y - 8, 11, FUR_D)
+    cv.ellipse(104, 576, 38, 38, CREAM)
+    outlined_ellipse(cv, 272, 706, 196, 252, FUR, w=7)
+    for s in (-1, 1):
+        outlined_ellipse(cv, 272 + s * 148, 856, 84, 100, FUR, w=6)
+    cv.ellipse(272, 764, 104, 164, CREAM)
+    for i, y in enumerate((606, 672, 738)):
+        cv.line(96, y, 142, y + 24, 11, FUR_D)
+    # paw pressed to chest: "who, me?"
+    cv.line(196, 664, 252, 726, 46, OUT)
+    cv.line(196, 664, 252, 726, 38, FUR)
+    outlined_ellipse(cv, 262, 738, 46, 52, CREAM, w=6)
+    cv.ellipse(262, 752, 19, 14, PINK)
+    for dx in (-0.5, 0.0, 0.5):
+        cv.ellipse(262 + dx * 46, 714, 9, 11, PINK)
+    paw_floor(cv, 216, 922, 58, 32)
+
+    # face: eyes rolled heavenward, ears up, sweet little mouth
+    cat_face(cv, 272, 380, 182, look=(0.25, -1.0), ear_flat=0.18,
+             mouth="w", brow="angel")
+    # halo, slightly crooked
+    cv.arc(272, 148, 118, 34, 0, 2 * math.pi, 17, (252, 226, 150), rot=-0.07)
+    cv.arc(272, 148, 118, 34, 0, 2 * math.pi, 10, GOLD, rot=-0.07)
+    sparkle(cv, 112, 120, 30)
+    sparkle(cv, 442, 96, 24)
+    sparkle(cv, 468, 212, 18)
+    # one betraying sweat drop behind the ear
+    cv.drop(486, 330, 22, SWEAT, tilt=0.8)
+
+    # pointing arm at the dog -- paw still wet with coffee
+    cv.line(424, 648, 562, 548, 50, OUT)
+    cv.line(424, 648, 562, 548, 42, FUR)
+    cv.line(466, 616, 506, 590, 12, FUR_D)
+    outlined_ellipse(cv, 588, 538, 52, 48, CREAM, rot=-0.5, w=6)
+    cv.line(620, 518, 688, 492, 21, OUT)      # accusing toe
+    cv.line(620, 518, 688, 492, 15, CREAM)
+    for dx, dy in ((566, 504), (596, 492)):
+        cv.ellipse(dx, dy, 15, 17, CREAM)
+        cv.arc(dx, dy, 15, 17, math.pi * 0.9, math.pi * 2.0, 4, OUT)
+    cv.blob(582, 556, 30, 20, COFFEE, 0.3, 0.6)   # wet coffee on the paw
+    cv.line(592, 572, 594, 612, 7, COFFEE)        # ...and dripping
+
+    # ---- dog, right, bewildered
+    cv.ellipse(806, 946, 196, 34, (140, 96, 62))
+    dog(cv, 796, 620)
+    cv.drop(958, 356, 24, SWEAT, tilt=0.7)
+    cv.drop(636, 420, 19, SWEAT, tilt=-0.8)
+
+    # foreground: the toppled mug and its spill, between the suspects,
+    # plus one damning coffee paw-print on the cat's side
+    spill(cv, 528, 936, 210, 50, phase=2.9)
+    mug_toppled(cv, 500, 862, k=1.02, ang=-0.14)
+    cv.line(572, 894, 592, 930, 12, COFFEE)
+    cv.ellipse(330, 948, 30, 20, COFFEE)
+    for dx, dy in ((-26, -20), (0, -28), (26, -20)):
+        cv.ellipse(330 + dx, 948 + dy, 11, 13, COFFEE)
+    for x, y, r in ((676, 902, 9), (404, 884, 7)):
         cv.ellipse(x, y, r, r * 1.25, COFFEE)
-
-    # evidence trail: coffee paw-prints curving to the plant,
-    # alternating feet, fading as the coffee runs out
-    trail = [(478, 858), (542, 918), (604, 850), (662, 912), (712, 848)]
-    for i, (x, y) in enumerate(trail):
-        col = lerp(COFFEE, (170, 120, 84), i / (len(trail) + 2))
-        paw_print(cv, x, y, 42, ang=math.radians(82 if i % 2 else 98),
-                  col=col)
-
-    # puffed tail sticking out behind the pot, giving the game away
-    tail = [(902, 880), (972, 800), (984, 660), (950, 540)]
-    cv.path(tail, 46, OUT)
-    cv.path(tail, 38, FUR)
-    for x, y in ((978, 724), (972, 614)):
-        cv.line(x - 30, y + 10, x + 30, y - 10, 12, FUR_D)
-    cv.ellipse(950, 540, 40, 40, CREAM)
-    cv.arc(950, 540, 40, 40, math.pi * 0.6, math.pi * 1.9, 5, OUT)
-
-    # back layer of leaves
-    leaf(cv, 800, 620, 330, 74, math.radians(-158), LEAF_D)
-    leaf(cv, 820, 610, 350, 80, math.radians(-112), LEAF_D)
-    leaf(cv, 830, 610, 320, 76, math.radians(-66), LEAF_D)
-    leaf(cv, 840, 630, 300, 70, math.radians(-24), LEAF_D)
-    leaf(cv, 810, 600, 300, 66, math.radians(-136), LEAF)
-    leaf(cv, 835, 600, 290, 64, math.radians(-44), LEAF)
-
-    # cat body hinted behind pot, then the guilty face in the leaves
-    outlined_ellipse(cv, 818, 668, 158, 140, FUR, w=7)
-    cat_face(cv, 812, 442, 168, look=(-0.75, 0.55), ear_flat=0.92,
-             mouth="flat")
-
-    # terracotta pot
-    cv.ellipse(820, 956, 168, 30, (140, 94, 58))
-    cv.poly([(688, 700), (952, 700), (916, 946), (724, 946)], OUT)
-    cv.poly([(698, 706), (942, 706), (908, 938), (732, 938)],
-            (198, 106, 72))
-    cv.poly([(698, 706), (780, 706), (764, 938), (732, 938)],
-            (216, 128, 88))
-    cv.rect(672, 648, 968, 712, OUT)
-    cv.rect(682, 656, 958, 704, (212, 118, 80))
-    cv.rect(682, 656, 958, 676, (228, 144, 100))
-    cv.ellipse(820, 652, 132, 20, (96, 64, 44))   # soil
-
-    # paws gripping the rim -- left one still wet with coffee
-    for px, wet in ((706, True), (934, False)):
-        outlined_ellipse(cv, px, 668, 52, 42, CREAM, w=6)
-        for dx in (-0.36, 0.0, 0.36):
-            cv.line(px + dx * 52, 640, px + dx * 52, 672, 4, OUT)
-        if wet:
-            cv.blob(px + 6, 686, 34, 20, COFFEE, 0.3, 1.0)
-            cv.line(px + 18, 700, px + 20, 748, 7, COFFEE)
-
-    # front leaves framing (not covering) the face
-    leaf(cv, 640, 600, 240, 58, math.radians(-102), LEAF_L)
-    leaf(cv, 972, 580, 230, 56, math.radians(-72), LEAF_L)
-    leaf(cv, 676, 318, 220, 52, math.radians(-146), LEAF)
-    leaf(cv, 944, 308, 210, 50, math.radians(-32), LEAF)
-    leaf(cv, 806, 252, 190, 46, math.radians(-88), LEAF_L)
-
-    # a leaf stuck on the head + sweat
-    leaf(cv, 772, 292, 96, 26, math.radians(-24), LEAF_L)
-    cv.drop(548, 300, 26, SWEAT, tilt=-0.7)
-    cv.drop(566, 420, 20, SWEAT, tilt=-1.0)
 
 
 def main():
